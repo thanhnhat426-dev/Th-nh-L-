@@ -1,0 +1,6 @@
+{
+  "name": "Khoa máy tàu biển",
+  "description": "Ứng dụng học tập di động tích hợp mã QR, mô phỏng 3D nguyên lý hoạt động, AI hỏi đáp và câu hỏi luyện tập cho thiết bị Máy tàu biển.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
