@@ -58,7 +58,19 @@ enum class QuizCategory(val labelVi: String) {
     MOTOR_NAMEPLATE("Động cơ 11 kW"),
     STRUCTURE("Cấu tạo & Van"),
     PRINCIPLE_SOP("Nguyên lý & SOP"),
-    DIAGNOSTICS("Sự cố & Tính toán")
+    DIAGNOSTICS("Sự cố & Tính toán");
+
+    fun labelFor(equipmentId: String): String {
+        if (equipmentId != CentrifugalPumpCatalog.EQUIPMENT_ID) return labelVi
+        return when (this) {
+            ALL -> "Tất cả"
+            IDENTIFICATION -> "Nhận diện & Ký hiệu"
+            MOTOR_NAMEPLATE -> "Động cơ & Nhãn máy"
+            STRUCTURE -> "Cấu tạo & Làm kín"
+            PRINCIPLE_SOP -> "Nguyên lý & Căn tâm"
+            DIAGNOSTICS -> "NPSH & Sự cố"
+        }
+    }
 }
 
 data class EquipmentLibraryEntry(
@@ -90,6 +102,15 @@ object CompressorCatalog {
             isAvailable = true
         ),
         EquipmentLibraryEntry(
+            id = CentrifugalPumpCatalog.EQUIPMENT_ID,
+            qrCode = CentrifugalPumpCatalog.EQUIPMENT_QR_CODE,
+            nameVi = CentrifugalPumpCatalog.EQUIPMENT_NAME_VI,
+            nameEn = "EBARA 5040FSJ · F102 Cutaway Model",
+            systemGroup = "Bơm & Đường ống",
+            shortSpecs = CentrifugalPumpCatalog.SHORT_SPECS,
+            isAvailable = true
+        ),
+        EquipmentLibraryEntry(
             id = "main_diesel_engine",
             qrCode = "MARINE-QR:MAIN-DIESEL-ENGINE",
             nameVi = "Động cơ Diesel chính tàu thủy",
@@ -113,15 +134,6 @@ object CompressorCatalog {
             nameVi = "Thiết bị phân ly dầu - nước đáy tàu",
             nameEn = "Oily Water Separator (OWS)",
             systemGroup = "Bảo vệ môi trường",
-            shortSpecs = "Đang biên soạn học liệu số & mô hình 3D",
-            isAvailable = false
-        ),
-        EquipmentLibraryEntry(
-            id = "centrifugal_pump",
-            qrCode = "MARINE-QR:CENTRIFUGAL-PUMP",
-            nameVi = "Bơm ly tâm nước làm mát",
-            nameEn = "Marine Centrifugal Cooling Pump",
-            systemGroup = "Bơm & Đường ống",
             shortSpecs = "Đang biên soạn học liệu số & mô hình 3D",
             isAvailable = false
         ),
@@ -155,7 +167,8 @@ object CompressorCatalog {
     )
 
     fun questionsForEquipment(equipmentId: String): List<QuizQuestion> =
-        practiceQuestions.filter { it.equipmentId == equipmentId }
+        (practiceQuestions + CompressorExtraQuizBank.additionalQuestions + CentrifugalPumpQuizBank.questions)
+            .filter { it.equipmentId == equipmentId }
 
     fun localizedContent(isEnglish: Boolean): LocalizedCompressorContent =
         if (isEnglish) {
@@ -696,11 +709,12 @@ object CompressorCatalog {
 
         DANH MỤC THIẾT BỊ TRONG THƯ VIỆN ỨNG DỤNG HIỆN TẠI:
         1. [ĐÃ SỐ HÓA ĐẦY ĐỦ] Máy nén khí chính piston 2 cấp YANMAR (2T) – Động cơ điện Mitsubishi Electric SUPER LINE SB-I 11 kW (No.1 & No.2 Main Air Compressor).
-        2. [SẮP CẬP NHẬT HỌC LIỆU RIÊNG] Động cơ Diesel chính tàu thủy (Main Propulsion Diesel Engine), Máy chưng cất nước ngọt chân không (Fresh Water Generator), Thiết bị phân ly dầu - nước đáy tàu (Oily Water Separator - OWS), Bơm ly tâm nước làm mát (Centrifugal Cooling Pump), Máy lọc dầu ly tâm (Fuel & Lube Oil Purifier), Bộ trao đổi nhiệt (Heat Exchanger), Nồi hơi phụ tàu thủy (Auxiliary Marine Boiler).
+        2. [ĐÃ SỐ HÓA ĐẦY ĐỦ] Bơm ly tâm EBARA (Bơm 5040FSJ nguyên chiếc & Mô hình cắt bổ F102).
+        3. [SẮP CẬP NHẬT HỌC LIỆU RIÊNG] Động cơ Diesel chính tàu thủy (Main Propulsion Diesel Engine), Máy chưng cất nước ngọt chân không (Fresh Water Generator), Thiết bị phân ly dầu - nước đáy tàu (Oily Water Separator - OWS), Máy lọc dầu ly tâm (Fuel & Lube Oil Purifier), Bộ trao đổi nhiệt (Heat Exchanger), Nồi hơi phụ tàu thủy (Auxiliary Marine Boiler).
 
         NGUYÊN TẮC TRẢ LỜI:
-        1. Khi sinh viên hỏi về thiết bị đã có hồ sơ số hóa chi tiết (như Máy nén khí chính Yanmar 2T - Mitsubishi 11 kW), hãy trả lời chính xác tuyệt đối theo thông số kỹ thuật, quy trình SOP và ngưỡng an toàn đã kiểm duyệt bên dưới.
-        2. Khi sinh viên hỏi về các thiết bị khác nằm trong Thư viện Máy tàu biển (động cơ Diesel chính, máy chưng cất nước ngọt, thiết bị phân ly dầu nước OWS 15ppm, bơm ly tâm, máy lọc dầu ly tâm, bộ trao đổi nhiệt, nồi hơi phụ...), hãy giải thích đúng kiến thức kỹ thuật hàng hải chuẩn mực (cấu tạo cơ bản, nguyên lý hoạt động, an toàn vận hành buồng máy, thuật ngữ Việt - Anh), đồng thời nhắc rõ nếu thiết bị đó đang ở trạng thái "Sắp cập nhật hồ sơ thông số thực tế riêng của phòng thực hành".
+        1. Khi sinh viên hỏi về thiết bị đã có hồ sơ số hóa chi tiết (Máy nén khí chính Yanmar 2T - Mitsubishi 11 kW hoặc Bơm ly tâm EBARA 5040FSJ / mô hình cắt bổ F102), hãy trả lời chính xác tuyệt đối theo thông số kỹ thuật, công thức, quy trình SOP và ngưỡng an toàn đã kiểm duyệt bên dưới.
+        2. Khi sinh viên hỏi về các thiết bị khác nằm trong Thư viện Máy tàu biển (động cơ Diesel chính, máy chưng cất nước ngọt, thiết bị phân ly dầu nước OWS 15ppm, máy lọc dầu ly tâm, bộ trao đổi nhiệt, nồi hơi phụ...), hãy giải thích đúng kiến thức kỹ thuật hàng hải chuẩn mực (cấu tạo cơ bản, nguyên lý hoạt động, an toàn vận hành buồng máy, thuật ngữ Việt - Anh), đồng thời nhắc rõ nếu thiết bị đó đang ở trạng thái "Sắp cập nhật hồ sơ thông số thực tế riêng của phòng thực hành".
         3. Trả lời rõ ràng, có cấu trúc, dễ hiểu cho sinh viên, kèm lưu ý an toàn khi liên quan đến vận hành/bảo dưỡng.
 
         HỒ SƠ TRI THỨC ĐÃ KIỂM DUYỆT – THIẾT BỊ #1: MÁY NÉN KHÍ CHÍNH YANMAR (2T) - ĐỘNG CƠ MITSUBISHI 11 KW:
@@ -728,5 +742,7 @@ object CompressorCatalog {
           * Dầu trắng đục như sữa: nhũ hóa do rò nước qua gioăng áo nước hoặc thủng ống sinh hàn.
           * Tiếng kêu rào rào ở 2 đầu trục động cơ: hỏng vòng bi 6309ZZ/6308ZZ.
           * Tiếng gõ lớn ở nắp xi lanh: gãy lò xo/lá van hoặc thủy kích; tiếng gõ trầm ở các-te: mòn bạc biên hoặc thiếu dầu.
+
+        ${CentrifugalPumpCatalog.AI_KNOWLEDGE_SECTION}
     """.trimIndent()
 }

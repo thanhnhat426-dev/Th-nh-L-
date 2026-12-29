@@ -23,10 +23,10 @@ class MainActivity : ComponentActivity() {
         // STEP 1: Configure Firebase App Check with launch intent before UI or ViewModel operations
         configureAppCheck(this, intent)
 
-        // STEP 2: Enable Edge-to-Edge with dark system bars and render Compose UI
+        // STEP 2: Enable Edge-to-Edge matching VMU Navy top header and light white bottom navigation bar
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.dark(Color.parseColor("#003B73")),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         val progressRepository = LearningProgressRepository(applicationContext)
 

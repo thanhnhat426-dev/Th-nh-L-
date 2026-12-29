@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import android.app.Activity
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -57,6 +59,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +76,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ai.AiAssistantViewModel
@@ -83,35 +87,37 @@ import java.util.Locale
 private val LIBRARY_SCOPES_VI = listOf(
     "Tất cả thiết bị",
     "Máy nén khí Yanmar 2T",
+    "Máy bơm ly tâm",
     "Động cơ Diesel chính",
     "Phân ly dầu-nước (OWS)",
-    "Bơm ly tâm & Trao đổi nhiệt",
-    "Máy lọc dầu & Nồi hơi"
+    "Trao đổi nhiệt & Nồi hơi"
 )
 
 private val LIBRARY_SCOPES_EN = listOf(
     "All Equipment",
     "Yanmar 2T Compressor",
+    "Centrifugal Pump",
     "Main Diesel Engine",
     "Oily Water Separator",
-    "Cooling Pump & Exchanger",
-    "Purifier & Boiler"
+    "Exchanger & Boiler"
 )
 
 private val QUICK_QUESTIONS_VI = listOf(
     "Tại sao máy nén khí chính phải nén 2 cấp?",
+    "So sánh Hộp tết và Phớt cơ khí bơm ly tâm?",
+    "Điều kiện NPSH để bơm ly tâm không xâm thực?",
+    "Vì sao khởi động bơm hướng kính phải đóng van đẩy?",
     "Thông số động cơ Mitsubishi 11 kW ở 50Hz và 60Hz?",
-    "Quy trình 5 bước khởi động an toàn máy nén khí?",
-    "Nguyên lý thiết bị phân ly dầu-nước OWS 15ppm?",
-    "Công dụng và nguyên lý bơm ly tâm buồng máy?"
+    "Quy trình 4 bước SOP vận hành bơm ly tâm?"
 )
 
 private val QUICK_QUESTIONS_EN = listOf(
     "Why does the main air compressor use 2 stages?",
+    "Compare Gland Packing vs Mechanical Seal",
+    "What NPSH condition prevents cavitation?",
+    "Why close the discharge valve when starting a radial pump?",
     "Mitsubishi 11 kW motor specs at 50 Hz vs 60 Hz?",
-    "Explain the 5-step pre-start SOP for the compressor",
-    "How does an OWS 15 ppm separator operate?",
-    "Working principle of a marine centrifugal pump?"
+    "Explain the 4-step SOP for a centrifugal pump"
 )
 
 @Composable
@@ -140,14 +146,15 @@ fun AiQaScreen(
     }
 
     DisposableEffect(Unit) {
+        val mainHandler = Handler(Looper.getMainLooper())
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
-                speakingMessageId = null
+                mainHandler.post { speakingMessageId = null }
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                speakingMessageId = null
+                mainHandler.post { speakingMessageId = null }
             }
         })
         onDispose {
@@ -226,7 +233,9 @@ fun AiQaScreen(
                         Text(
                             text = if (isEnglishVoice) "Marine Equipment AI" else "AI Hỏi đáp Thiết bị",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -241,7 +250,9 @@ fun AiQaScreen(
                             Text(
                                 text = if (isEnglishVoice) "Voice: English (EN)" else "Giọng đọc: Tiếng Việt (VI)",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -581,6 +592,7 @@ private fun AiVoiceLanguageToggle(
             val viSelected = !isEnglish
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (viSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                     .clickable { onToggle(false) }
@@ -590,11 +602,14 @@ private fun AiVoiceLanguageToggle(
                     text = "VI",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
                     color = if (viSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Box(
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(16.dp))
                     .background(if (isEnglish) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                     .clickable { onToggle(true) }
@@ -604,6 +619,8 @@ private fun AiVoiceLanguageToggle(
                     text = "EN",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
                     color = if (isEnglish) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -634,11 +651,7 @@ private fun ChatBubble(
             } else {
                 MaterialTheme.colorScheme.surface
             },
-            tonalElevation = if (message.isUser) 0.dp else 2.dp,
-            border = if (message.isUser) null else BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-            ),
+            shadowElevation = if (message.isUser) 1.dp else 2.dp,
             modifier = Modifier.widthIn(max = 336.dp)
         ) {
             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -664,7 +677,9 @@ private fun ChatBubble(
                             } else {
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                             },
-                            modifier = Modifier.clickable(onClick = onToggleSpeak)
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clickable(onClick = onToggleSpeak)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -689,6 +704,8 @@ private fun ChatBubble(
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     color = if (isSpeaking) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                 )
                             }

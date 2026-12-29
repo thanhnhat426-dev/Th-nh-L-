@@ -28,8 +28,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,11 +42,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -162,10 +161,11 @@ fun InlineQrScannerCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -181,7 +181,7 @@ fun InlineQrScannerCard(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Đưa camera vào nhãn QR gắn trên máy nén khí",
+                            text = "Đưa camera vào nhãn QR gắn trên thiết bị buồng máy",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -189,15 +189,20 @@ fun InlineQrScannerCard(
                 }
                 OutlinedButton(
                     onClick = onCloseScanner,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier.testTag("close_qr_scanner_button")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Trở về bình thường",
-                        modifier = Modifier.size(18.dp)
+                        contentDescription = "Đóng camera QR",
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Trở về")
+                    Text(
+                        text = "Đóng",
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
@@ -210,10 +215,21 @@ fun InlineQrScannerCard(
                         .background(Color(0xFF1A222D))
                 ) {
                     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
+                    val scanner = remember {
+                        val options = BarcodeScannerOptions.Builder()
+                            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                            .build()
+                        BarcodeScanning.getClient(options)
+                    }
+                    var cameraProviderRef by remember { mutableStateOf<ProcessCameraProvider?>(null) }
                     var hasTriggeredScan by remember { mutableStateOf(false) }
+                    var isDisposed by remember { mutableStateOf(false) }
 
                     DisposableEffect(Unit) {
                         onDispose {
+                            isDisposed = true
+                            runCatching { cameraProviderRef?.unbindAll() }
+                            runCatching { scanner.close() }
                             cameraExecutor.shutdown()
                         }
                     }
@@ -226,16 +242,13 @@ fun InlineQrScannerCard(
                             }
                             val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
                             cameraProviderFuture.addListener({
+                                if (isDisposed) return@addListener
                                 try {
                                     val cameraProvider = cameraProviderFuture.get()
+                                    cameraProviderRef = cameraProvider
                                     val preview = Preview.Builder().build().also {
                                         it.surfaceProvider = previewView.surfaceProvider
                                     }
-
-                                    val options = BarcodeScannerOptions.Builder()
-                                        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                                        .build()
-                                    val scanner = BarcodeScanning.getClient(options)
 
                                     val imageAnalyzer = ImageAnalysis.Builder()
                                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -243,7 +256,7 @@ fun InlineQrScannerCard(
                                         .also { analysis ->
                                             analysis.setAnalyzer(cameraExecutor) { imageProxy ->
                                                 val mediaImage = imageProxy.image
-                                                if (mediaImage != null && !hasTriggeredScan) {
+                                                if (mediaImage != null && !hasTriggeredScan && !isDisposed) {
                                                     val inputImage = InputImage.fromMediaImage(
                                                         mediaImage,
                                                         imageProxy.imageInfo.rotationDegrees
@@ -251,13 +264,15 @@ fun InlineQrScannerCard(
                                                     scanner.process(inputImage)
                                                         .addOnSuccessListener { barcodes ->
                                                             val raw = barcodes.firstOrNull()?.rawValue
-                                                            if (!raw.isNullOrBlank() && !hasTriggeredScan) {
+                                                            if (!raw.isNullOrBlank() && !hasTriggeredScan && !isDisposed) {
                                                                 hasTriggeredScan = true
                                                                 onQrScanned(raw)
                                                             }
                                                         }
                                                         .addOnFailureListener { e ->
-                                                            Log.w(TAG, "Barcode scan failed", e)
+                                                            if (!isDisposed) {
+                                                                Log.w(TAG, "Barcode scan failed", e)
+                                                            }
                                                         }
                                                         .addOnCompleteListener {
                                                             imageProxy.close()
@@ -277,7 +292,9 @@ fun InlineQrScannerCard(
                                     )
                                 } catch (e: Exception) {
                                     Log.e(TAG, "Camera initialization failed", e)
-                                    cameraErrorMessage = "Không thể khởi động camera trên thiết bị này."
+                                    if (!isDisposed) {
+                                        cameraErrorMessage = "Không thể khởi động camera trên thiết bị này."
+                                    }
                                 }
                             }, ContextCompat.getMainExecutor(ctx))
                             previewView
@@ -323,30 +340,6 @@ fun InlineQrScannerCard(
                             Text("Cấp quyền Camera")
                         }
                     }
-                }
-            }
-
-            // Helpful quick-load button for emulator/classroom demonstration when no printed QR is in front of camera
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = { onQrScanned(CompressorCatalog.EQUIPMENT_QR_CODE) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("demo_scan_qr_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondary
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.QrCode2,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Nạp mã QR mẫu: Yanmar 2T - 11kW")
                 }
             }
         }
@@ -402,15 +395,19 @@ private fun ScannerReticleOverlay(modifier: Modifier = Modifier) {
 
 @Composable
 fun EquipmentQrBadgeDialog(
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    qrCode: String = CompressorCatalog.EQUIPMENT_QR_CODE,
+    title: String = "Mã QR Định danh Thiết bị",
+    contentDescription: String = "Mã QR máy nén khí chính Yanmar Mitsubishi 11 kW",
+    note: String = "Dán mã QR này lên thân máy nén khí chính No.1 / No.2 tại phòng thực hành Khoa Máy tàu biển để sinh viên quét và học trực tiếp."
 ) {
-    val qrBitmap = remember { generateQrCodeBitmap(CompressorCatalog.EQUIPMENT_QR_CODE, 512) }
+    val qrBitmap = remember(qrCode) { generateQrCodeBitmap(qrCode, 512) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Mã QR Định danh Thiết bị",
+                text = title,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -433,18 +430,18 @@ fun EquipmentQrBadgeDialog(
                     ) {
                         Image(
                             bitmap = qrBitmap,
-                            contentDescription = "Mã QR máy nén khí chính Yanmar Mitsubishi 11 kW",
+                            contentDescription = contentDescription,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
                 Text(
-                    text = CompressorCatalog.EQUIPMENT_QR_CODE,
+                    text = qrCode,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Dán mã QR này lên thân máy nén khí chính No.1 / No.2 tại phòng thực hành Khoa Máy tàu biển để sinh viên quét và học trực tiếp.",
+                    text = note,
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

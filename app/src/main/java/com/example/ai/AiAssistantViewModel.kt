@@ -87,7 +87,7 @@ class AiAssistantViewModel : ViewModel() {
             ChatMessage(
                 id = "welcome",
                 isUser = false,
-                text = "Xin chào! Tôi là Trợ lý AI chung cho toàn bộ Thư viện thiết bị Máy tàu biển. Bạn có thể hỏi về Máy nén khí chính Yanmar 2T – Mitsubishi 11 kW (đã số hóa đầy đủ) hoặc bất kỳ thiết bị nào trong Thư viện như Động cơ Diesel chính, Máy chưng cất nước ngọt, Thiết bị phân ly dầu-nước OWS, Bơm ly tâm, Máy lọc dầu, Bộ trao đổi nhiệt, Nồi hơi phụ."
+                text = "Xin chào bạn, mình là trợ lý AI đây. Nếu có bất cứ thắc mắc gì về các thiết bị thì hãy hỏi mình, mình sẽ giúp bạn giải đáp."
             )
         )
     )

@@ -3,36 +3,36 @@ package com.example.ui.theme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val SoftDarkColorScheme = darkColorScheme(
-    primary = MarineBlueSoft,
-    onPrimary = Color(0xFF0D2137),
-    primaryContainer = MarineBlueContainerDark,
-    onPrimaryContainer = MarineBlueOnContainerDark,
-    secondary = IndustrialGreenSoft,
-    onSecondary = Color(0xFF0B2416),
-    secondaryContainer = IndustrialGreenContainerDark,
-    onSecondaryContainer = IndustrialGreenOnContainerDark,
-    tertiary = SafetyAmberSoft,
-    onTertiary = Color(0xFF2B1B05),
-    tertiaryContainer = SafetyAmberContainerDark,
-    onTertiaryContainer = SafetyAmberOnContainerDark,
-    error = ValveRedSoft,
-    onError = Color(0xFF330F11),
-    errorContainer = ValveRedContainerDark,
-    onErrorContainer = ValveRedOnContainerDark,
-    background = SoftDarkBackground,
-    onBackground = SoftDarkOnSurface,
-    surface = SoftDarkSurface,
-    onSurface = SoftDarkOnSurface,
-    surfaceVariant = SoftDarkSurfaceVariant,
-    onSurfaceVariant = SoftDarkOnSurfaceVariant,
-    outline = SoftDarkOutline,
-    outlineVariant = SoftDarkOutlineVariant
+private val VmuLightColorScheme = lightColorScheme(
+    primary = VmuNavy,
+    onPrimary = Color.White,
+    primaryContainer = VmuNavyContainer,
+    onPrimaryContainer = VmuNavyOnContainer,
+    secondary = StatusGreen,
+    onSecondary = Color.White,
+    secondaryContainer = StatusGreenContainer,
+    onSecondaryContainer = StatusGreenOnContainer,
+    tertiary = TechBlue,
+    onTertiary = Color.White,
+    tertiaryContainer = TechBlueContainer,
+    onTertiaryContainer = TechBlueOnContainer,
+    error = AlertRed,
+    onError = Color.White,
+    errorContainer = AlertRedContainer,
+    onErrorContainer = AlertRedOnContainer,
+    background = AppBackground,
+    onBackground = AppOnSurface,
+    surface = AppSurface,
+    onSurface = AppOnSurface,
+    surfaceVariant = AppSurfaceVariant,
+    onSurfaceVariant = AppOnSurfaceVariant,
+    outline = AppOutline,
+    outlineVariant = AppOutlineVariant
 )
 
 val AppShapes = Shapes(
@@ -47,7 +47,7 @@ fun MarineQrTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = SoftDarkColorScheme,
+        colorScheme = VmuLightColorScheme,
         typography = AppTypography,
         shapes = AppShapes,
         content = content

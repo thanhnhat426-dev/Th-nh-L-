@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.foundation.BorderStroke
@@ -61,6 +63,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.CompressorCatalog
+import com.example.ui.theme.AlertRed
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.TechBlue
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
@@ -133,18 +138,19 @@ fun CompressorVisualAndSimulationSection(
     }
 
     DisposableEffect(Unit) {
+        val mainHandler = Handler(Looper.getMainLooper())
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
-                isSpeaking = true
+                mainHandler.post { isSpeaking = true }
             }
 
             override fun onDone(utteranceId: String?) {
-                isSpeaking = false
+                mainHandler.post { isSpeaking = false }
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                isSpeaking = false
+                mainHandler.post { isSpeaking = false }
             }
         })
         onDispose {
@@ -182,7 +188,6 @@ fun CompressorVisualAndSimulationSection(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
@@ -202,7 +207,11 @@ fun CompressorVisualAndSimulationSection(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (isEnglishNarration) "Two-Stage Reciprocating · Interactive 3D" else "Nén khí piston 2 cấp · Tương tác 3D",
+                        text = if (visualMode == VisualMode.LIVE_SIMULATION) {
+                            if (isEnglishNarration) "Two-Stage Reciprocating · Interactive 3D" else "Nén khí piston 2 cấp · Tương tác 3D"
+                        } else {
+                            if (isEnglishNarration) "Two-Stage Reciprocating · Image View" else "Nén khí piston 2 cấp · Xem ảnh thiết bị"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -229,6 +238,8 @@ fun CompressorVisualAndSimulationSection(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
                     }
@@ -497,7 +508,7 @@ fun CompressorVisualAndSimulationSection(
                                     Icon(
                                         imageVector = Icons.Default.WaterDrop,
                                         contentDescription = null,
-                                        tint = if (waterCoolingOpen) Color(0xFF68A4E0) else Color(0xFFE27272),
+                                        tint = if (waterCoolingOpen) TechBlue else AlertRed,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
@@ -567,7 +578,7 @@ fun CompressorVisualAndSimulationSection(
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -578,15 +589,19 @@ fun CompressorVisualAndSimulationSection(
                                     )
                                     Text(
                                         text = stage.pressureRange,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        fontWeight = FontWeight.Bold
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily
+                                        ),
+                                        color = TechBlue,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                                 Text(
                                     text = stage.titleEn,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = TechBlue
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(

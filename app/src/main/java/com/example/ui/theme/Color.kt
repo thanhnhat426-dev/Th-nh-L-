@@ -2,29 +2,34 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Soft Medium-Dark Slate Palette (Comfortable, Anti-Glare, Realistic)
-val SoftDarkBackground = Color(0xFF1A222D)
-val SoftDarkSurface = Color(0xFF232D3B)
-val SoftDarkSurfaceVariant = Color(0xFF2D394A)
-val SoftDarkOutline = Color(0xFF3E4C61)
-val SoftDarkOutlineVariant = Color(0xFF313D4F)
-val SoftDarkOnSurface = Color(0xFFE6ECF3)
-val SoftDarkOnSurfaceVariant = Color(0xFFA8B5C6)
+// Light Clean Maritime Workshop Palette
+val AppBackground = Color(0xFFF4F6F9)
+val AppSurface = Color(0xFFFFFFFF)
+val AppSurfaceVariant = Color(0xFFEAEEF4)
+val AppOutline = Color(0xFFCBD5E1)
+val AppOutlineVariant = Color(0xFFE2E8F0)
+val AppOnSurface = Color(0xFF0F172A)
+val AppOnSurfaceVariant = Color(0xFF475569)
 
-// Maritime Steel Blue Accents
-val MarineBlueSoft = Color(0xFF68A4E0)
-val MarineBlueContainerDark = Color(0xFF224264)
-val MarineBlueOnContainerDark = Color(0xFFD7E9FB)
+// Primary: Vietnam Maritime University (VMU) Navy
+val VmuNavy = Color(0xFF003B73)
+val VmuNavyContainer = Color(0xFFE6EFF8)
+val VmuNavyOnContainer = Color(0xFF00274D)
 
-// Industrial Marine Green (Workshop Tone)
-val IndustrialGreenSoft = Color(0xFF52B77A)
-val IndustrialGreenContainerDark = Color(0xFF1F402E)
-val IndustrialGreenOnContainerDark = Color(0xFFD0EEDB)
+// Technical Accent: Engineering Blue
+val TechBlue = Color(0xFF0284C7)
+val TechBlueContainer = Color(0xFFE0F2FE)
+val TechBlueOnContainer = Color(0xFF075985)
 
-// Safety Amber & Muted Valve Red
-val SafetyAmberSoft = Color(0xFFE0A346)
-val SafetyAmberContainerDark = Color(0xFF44331A)
-val SafetyAmberOnContainerDark = Color(0xFFFAE6C3)
-val ValveRedSoft = Color(0xFFE27272)
-val ValveRedContainerDark = Color(0xFF4A2528)
-val ValveRedOnContainerDark = Color(0xFFFAD8D8)
+// Status: Completed / Scanned Green
+val StatusGreen = Color(0xFF16A34A)
+val StatusGreenContainer = Color(0xFFDCFCE7)
+val StatusGreenOnContainer = Color(0xFF14532D)
+
+// Safety Amber & Alert Red
+val SafetyAmber = Color(0xFFD97706)
+val SafetyAmberContainer = Color(0xFFFEF3C7)
+val SafetyAmberOnContainer = Color(0xFF78350F)
+val AlertRed = Color(0xFFDC2626)
+val AlertRedContainer = Color(0xFFFEE2E2)
+val AlertRedOnContainer = Color(0xFF7F1D1D)

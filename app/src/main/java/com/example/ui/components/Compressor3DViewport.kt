@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -122,12 +123,16 @@ class Compressor3DController(
     private var targetPan: Offset? by mutableStateOf(null)
 
     fun animateToPreset(preset: CameraPreset) {
+        animateTo(preset.yaw, preset.pitch, preset.zoom)
+    }
+
+    fun animateTo(yaw: Float, pitch: Float, zoom: Float) {
         autoOrbit = false
         yawVelocity = 0f
         pitchVelocity = 0f
-        targetYaw = preset.yaw
-        targetPitch = preset.pitch
-        targetZoom = preset.zoom
+        targetYaw = yaw
+        targetPitch = pitch
+        targetZoom = zoom
         targetPan = Offset.Zero
     }
 
@@ -230,7 +235,7 @@ fun Modifier.interactive3DGestures(
     allowPanOnMultiTouch: Boolean = true
 ): Modifier = this.pointerInput(controller) {
     awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
+        awaitFirstDown(requireUnconsumed = true)
         controller.isDragging = true
         controller.cancelProgrammaticTransition()
         controller.autoOrbit = false
@@ -314,9 +319,12 @@ internal fun Interactive3DSimulationViewport(
             .clip(RoundedCornerShape(if (isFullscreen) 16.dp else 12.dp))
             .background(Color(0xFF1E2734))
             .border(1.dp, Color(0xFF3E4C61), RoundedCornerShape(if (isFullscreen) 16.dp else 12.dp))
-            .interactive3DGestures(controller = controller)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .interactive3DGestures(controller = controller)
+        ) {
             drawCompressor3DScene(
                 yawDeg = controller.yawDeg,
                 pitchDeg = controller.pitchDeg,
@@ -325,6 +333,8 @@ internal fun Interactive3DSimulationViewport(
                 crankAngleRad = crankAngleRad,
                 isRunning = isRunning,
                 waterCoolingOpen = waterCoolingOpen,
+                stage1Bar = stage1Bar,
+                stage2Bar = stage2Bar,
                 isEnglish = isEnglish,
                 textMeasurer = textMeasurer
             )
@@ -346,7 +356,8 @@ internal fun Interactive3DSimulationViewport(
                 SimulationTelemetryPill(
                     label = if (isEnglish) "Stage 1 (LP)" else "Cấp 1 (LP)",
                     value = String.format(Locale.US, "%.1f bar", stage1Bar),
-                    accent = Color(0xFF68A4E0)
+                    accent = Color(0xFF68A4E0),
+                    modifier = Modifier.weight(1f)
                 )
                 SimulationTelemetryPill(
                     label = if (waterCoolingOpen) {
@@ -355,12 +366,14 @@ internal fun Interactive3DSimulationViewport(
                         if (isEnglish) "Water: CLOSED" else "Nước: ĐÓNG"
                     },
                     value = gasTempLabel,
-                    accent = if (waterCoolingOpen) Color(0xFF52B77A) else Color(0xFFE27272)
+                    accent = if (waterCoolingOpen) Color(0xFF52B77A) else Color(0xFFE27272),
+                    modifier = Modifier.weight(1f)
                 )
                 SimulationTelemetryPill(
                     label = if (isEnglish) "Stage 2 (HP)" else "Cấp 2 (HP)",
                     value = String.format(Locale.US, "%.1f bar", stage2Bar),
-                    accent = Color(0xFFE0A346)
+                    accent = Color(0xFFE0A346),
+                    modifier = Modifier.weight(1f)
                 )
             }
 
@@ -370,7 +383,7 @@ internal fun Interactive3DSimulationViewport(
                     color = Color(0xE8283445),
                     border = BorderStroke(1.dp, Color(0xFF50627B)),
                     modifier = Modifier
-                        .size(48.dp)
+                        .requiredSize(48.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onOpenFullscreen)
                         .testTag("sim_fullscreen_button")
@@ -387,22 +400,22 @@ internal fun Interactive3DSimulationViewport(
             }
         }
 
-        // Bottom Gesture Hint + Mini Zoom Controls
+        // Bottom Gesture Hint + Uniform Zoom/Reset Controls
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = Color(0xD8232D3B),
-                border = BorderStroke(1.dp, Color(0xFF3E4C61))
+                border = BorderStroke(1.dp, Color(0xFF3E4C61)),
+                modifier = Modifier.weight(1f)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -414,9 +427,9 @@ internal fun Interactive3DSimulationViewport(
                     )
                     Text(
                         text = if (isEnglish) {
-                            "Drag 3D rotate · Pinch zoom (${String.format(Locale.US, "%.1fx", controller.zoom)})"
+                            "Drag 3D · Pinch (${String.format(Locale.US, "%.1fx", controller.zoom)})"
                         } else {
-                            "Kéo xoay 3D · Chụm phóng to (${String.format(Locale.US, "%.1fx", controller.zoom)})"
+                            "Kéo xoay · Chụm (${String.format(Locale.US, "%.1fx", controller.zoom)})"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFCBD5E1),
@@ -426,7 +439,12 @@ internal fun Interactive3DSimulationViewport(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(modifier = Modifier.width(6.dp))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 CompactViewportIconButton(
                     icon = Icons.Default.Remove,
                     contentDescription = if (isEnglish) "Zoom out" else "Thu nhỏ",
@@ -451,7 +469,7 @@ internal fun Interactive3DSimulationViewport(
 }
 
 @Composable
-private fun CompactViewportIconButton(
+internal fun CompactViewportIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
@@ -460,7 +478,7 @@ private fun CompactViewportIconButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(48.dp)
+            .requiredSize(48.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .testTag(testTag)
@@ -469,14 +487,14 @@ private fun CompactViewportIconButton(
             shape = CircleShape,
             color = Color(0xE0283445),
             border = BorderStroke(1.dp, Color(0xFF475970)),
-            modifier = Modifier.size(38.dp)
+            modifier = Modifier.requiredSize(38.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = contentDescription,
                     tint = Color(0xFFE6ECF3),
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.requiredSize(18.dp)
                 )
             }
         }
@@ -484,12 +502,18 @@ private fun CompactViewportIconButton(
 }
 
 @Composable
-internal fun SimulationTelemetryPill(label: String, value: String, accent: Color) {
+internal fun SimulationTelemetryPill(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = Color(0xE8283445),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        modifier = modifier
     ) {
         Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)) {
             Text(
@@ -523,10 +547,8 @@ internal fun Zoomable3DPhotoViewport(
     onOpenFullscreen: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val controller = rememberCompressor3DController()
-    // Keep gentle tilt bounds suitable for 2.5D card inspection
-    val tiltYaw = (controller.yawDeg - CameraPreset.ISOMETRIC.yaw).coerceIn(-24f, 24f)
-    val tiltPitch = (controller.pitchDeg - CameraPreset.ISOMETRIC.pitch).coerceIn(-18f, 18f)
+    var zoom by remember(imageRes) { mutableFloatStateOf(1f) }
+    var panOffset by remember(imageRes) { mutableStateOf(Offset.Zero) }
 
     val targetAspect = if (showHotspots) 4f / 3f else 16f / 9f
 
@@ -536,20 +558,57 @@ internal fun Zoomable3DPhotoViewport(
             .clip(RoundedCornerShape(if (isFullscreen) 16.dp else 12.dp))
             .background(Color(0xFF1F2936))
             .border(1.dp, Color(0xFF3E4C61), RoundedCornerShape(if (isFullscreen) 16.dp else 12.dp))
-            .interactive3DGestures(controller = controller)
+            .pointerInput(imageRes) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressedPointers = event.changes.count { it.pressed }
+                        if (pressedPointers == 0) break
+
+                        if (pressedPointers >= 2) {
+                            val zoomChange = event.calculateZoom()
+                            val panChange = event.calculatePan()
+                            if (zoomChange != 1f) {
+                                zoom = (zoom * zoomChange).coerceIn(1f, 3.0f)
+                            }
+                            if (zoom > 1.01f && panChange != Offset.Zero) {
+                                val maxPanX = size.width * (zoom - 1f) * 0.5f
+                                val maxPanY = size.height * (zoom - 1f) * 0.5f
+                                panOffset = Offset(
+                                    x = (panOffset.x + panChange.x).coerceIn(-maxPanX, maxPanX),
+                                    y = (panOffset.y + panChange.y).coerceIn(-maxPanY, maxPanY)
+                                )
+                            } else if (zoom <= 1.01f) {
+                                panOffset = Offset.Zero
+                            }
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } else if (zoom > 1.01f) {
+                            // Only pan a zoomed-in photo; never rotate 3D or block normal page scroll at 1x
+                            val panChange = event.calculatePan()
+                            if (panChange != Offset.Zero) {
+                                val maxPanX = size.width * (zoom - 1f) * 0.5f
+                                val maxPanY = size.height * (zoom - 1f) * 0.5f
+                                panOffset = Offset(
+                                    x = (panOffset.x + panChange.x).coerceIn(-maxPanX, maxPanX),
+                                    y = (panOffset.y + panChange.y).coerceIn(-maxPanY, maxPanY)
+                                )
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(targetAspect)
                 .graphicsLayer {
-                    cameraDistance = 16f * density
-                    rotationY = tiltYaw
-                    rotationX = -tiltPitch
-                    scaleX = controller.zoom
-                    scaleY = controller.zoom
-                    translationX = controller.panOffset.x
-                    translationY = controller.panOffset.y
+                    scaleX = zoom
+                    scaleY = zoom
+                    translationX = panOffset.x
+                    translationY = panOffset.y
                 }
         ) {
             val boxWidth = maxWidth
@@ -609,7 +668,7 @@ internal fun Zoomable3DPhotoViewport(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(10.dp)
-                    .size(48.dp)
+                    .requiredSize(48.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onOpenFullscreen)
                     .testTag("photo_fullscreen_button")
@@ -629,24 +688,31 @@ internal fun Zoomable3DPhotoViewport(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             CompactViewportIconButton(
                 icon = Icons.Default.Remove,
                 contentDescription = if (isEnglish) "Zoom out" else "Thu nhỏ",
-                onClick = { controller.adjustZoom(-0.25f) },
+                onClick = {
+                    zoom = (zoom - 0.25f).coerceIn(1f, 3.0f)
+                    if (zoom <= 1.01f) panOffset = Offset.Zero
+                },
                 testTag = "photo_zoom_out"
             )
             CompactViewportIconButton(
                 icon = Icons.Default.Add,
                 contentDescription = if (isEnglish) "Zoom in" else "Phóng to",
-                onClick = { controller.adjustZoom(0.25f) },
+                onClick = { zoom = (zoom + 0.25f).coerceIn(1f, 3.0f) },
                 testTag = "photo_zoom_in"
             )
             CompactViewportIconButton(
                 icon = Icons.Default.Refresh,
-                contentDescription = if (isEnglish) "Reset view" else "Đặt lại góc nhìn",
-                onClick = { controller.animateToPreset(CameraPreset.ISOMETRIC) },
+                contentDescription = if (isEnglish) "Reset zoom" else "Đặt lại thu phóng",
+                onClick = {
+                    zoom = 1f
+                    panOffset = Offset.Zero
+                },
                 testTag = "photo_reset_view"
             )
         }
@@ -698,35 +764,52 @@ internal fun CompressorSimulationFullscreenDialog(
                 // Top Fullscreen Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isEnglish) {
-                                "3D Principle Simulator · Yanmar 2T"
-                            } else {
-                                "Mô phỏng 3D Nguyên lý · Yanmar 2T"
+                            text = when (visualMode) {
+                                VisualMode.LIVE_SIMULATION -> if (isEnglish) {
+                                    "3D Principle Simulator · Yanmar 2T"
+                                } else {
+                                    "Mô phỏng 3D Nguyên lý · Yanmar 2T"
+                                }
+                                VisualMode.MODEL_3D -> if (isEnglish) {
+                                    "3D Equipment Image · Yanmar 2T"
+                                } else {
+                                    "Ảnh 3D Thiết bị · Yanmar 2T"
+                                }
+                                VisualMode.CUTAWAY_3D -> if (isEnglish) {
+                                    "3D Cutaway Image · Yanmar 2T"
+                                } else {
+                                    "Mặt cắt 3D Thiết bị · Yanmar 2T"
+                                }
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = Color(0xFFF1F5F9),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = when {
+                                visualMode != VisualMode.LIVE_SIMULATION -> if (isEnglish) {
+                                    "Static photo view · Pinch to zoom"
+                                } else {
+                                    "Chế độ xem ảnh · Chụm để phóng to"
+                                }
                                 !isRunning -> if (isEnglish) "Motor STOPPED (0 RPM)" else "Động cơ ĐANG DỪNG (0 RPM)"
                                 is60Hz -> "60 Hz · 440 V · 19 A · 1100 RPM"
                                 else -> "50 Hz · 380 V · 22 A · 900 RPM"
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = Color(0xFF7DD3FC)
                         )
                     }
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (visualMode == VisualMode.LIVE_SIMULATION) {
@@ -743,16 +826,30 @@ internal fun CompressorSimulationFullscreenDialog(
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color(0xFF232F3F),
+                                    labelColor = Color(0xFFE2E8F0),
+                                    iconColor = Color(0xFF7DD3FC),
+                                    selectedContainerColor = Color(0xFF003B73),
+                                    selectedLabelColor = Color.White,
+                                    selectedLeadingIconColor = Color.White
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = controller.autoOrbit,
+                                    borderColor = Color(0xFF475970),
+                                    selectedBorderColor = Color(0xFF38BDF8)
+                                ),
                                 modifier = Modifier.testTag("fs_auto_orbit")
                             )
                         }
 
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            color = Color(0xFF283445),
+                            border = BorderStroke(1.dp, Color(0xFF50627B)),
                             modifier = Modifier
-                                .size(48.dp)
+                                .requiredSize(48.dp)
                                 .clip(CircleShape)
                                 .clickable(onClick = onDismiss)
                                 .testTag("fs_close_button")
@@ -761,7 +858,7 @@ internal fun CompressorSimulationFullscreenDialog(
                                 Icon(
                                     imageVector = Icons.Default.FullscreenExit,
                                     contentDescription = if (isEnglish) "Exit fullscreen" else "Thoát toàn màn hình",
-                                    tint = MaterialTheme.colorScheme.onSurface
+                                    tint = Color(0xFFF1F5F9)
                                 )
                             }
                         }
@@ -782,8 +879,16 @@ internal fun CompressorSimulationFullscreenDialog(
                             onClick = { onSelectMode(mode) },
                             label = { Text(if (isEnglish) mode.titleEn else mode.titleVi) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                containerColor = Color(0xFF232F3F),
+                                labelColor = Color(0xFFCBD5E1),
+                                selectedContainerColor = Color(0xFF003B73),
+                                selectedLabelColor = Color.White
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = visualMode == mode,
+                                borderColor = Color(0xFF3E4C61),
+                                selectedBorderColor = Color(0xFF38BDF8)
                             )
                         )
                     }
@@ -798,7 +903,15 @@ internal fun CompressorSimulationFullscreenDialog(
                                         text = if (isEnglish) preset.titleEn else preset.titleVi,
                                         style = MaterialTheme.typography.labelSmall
                                     )
-                                }
+                                },
+                                colors = AssistChipDefaults.assistChipColors(
+                                    containerColor = Color(0xFF232F3F),
+                                    labelColor = Color(0xFFE2E8F0)
+                                ),
+                                border = AssistChipDefaults.assistChipBorder(
+                                    enabled = true,
+                                    borderColor = Color(0xFF475970)
+                                )
                             )
                         }
                     }
@@ -867,8 +980,8 @@ internal fun CompressorSimulationFullscreenDialog(
                 AnimatedVisibility(visible = visualMode == VisualMode.MODEL_3D) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        color = Color(0xFF232F3F),
+                        border = BorderStroke(1.dp, Color(0xFF3E4C61)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -876,11 +989,12 @@ internal fun CompressorSimulationFullscreenDialog(
                                 text = content.hotspotTitles[activeHotspotIndex],
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                color = Color(0xFF7DD3FC)
                             )
                             Text(
                                 text = content.hotspotDescriptions[activeHotspotIndex],
                                 style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFE2E8F0),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -892,8 +1006,8 @@ internal fun CompressorSimulationFullscreenDialog(
                 AnimatedVisibility(visible = !waterCoolingOpen && isRunning && visualMode == VisualMode.LIVE_SIMULATION) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                        color = Color(0xFF451A1E),
+                        border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -904,7 +1018,7 @@ internal fun CompressorSimulationFullscreenDialog(
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = Color(0xFFFCA5A5),
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
@@ -914,7 +1028,7 @@ internal fun CompressorSimulationFullscreenDialog(
                                     "Cảnh báo SOP: Van nước làm mát ĐANG ĐÓNG — nguy cơ quá nhiệt!"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                color = Color(0xFFFEE2E2),
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -947,8 +1061,13 @@ internal fun CompressorSimulationFullscreenDialog(
                                 )
                             },
                             colors = AssistChipDefaults.assistChipColors(
-                                containerColor = if (isRunning) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.secondaryContainer
+                                containerColor = if (isRunning) Color(0xFF003B73) else Color(0xFF1E3A2F),
+                                labelColor = Color.White,
+                                leadingIconContentColor = Color.White
+                            ),
+                            border = AssistChipDefaults.assistChipBorder(
+                                enabled = true,
+                                borderColor = if (isRunning) Color(0xFF38BDF8) else Color(0xFF4ADE80)
                             )
                         )
                         AssistChip(
@@ -961,7 +1080,15 @@ internal fun CompressorSimulationFullscreenDialog(
                                         if (isEnglish) "50 Hz (900 RPM)" else "Lưới 50 Hz (900 RPM)"
                                     }
                                 )
-                            }
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = Color(0xFF232F3F),
+                                labelColor = Color(0xFFE2E8F0)
+                            ),
+                            border = AssistChipDefaults.assistChipBorder(
+                                enabled = true,
+                                borderColor = Color(0xFF475970)
+                            )
                         )
                         AssistChip(
                             onClick = onToggleWaterCooling,
@@ -983,8 +1110,12 @@ internal fun CompressorSimulationFullscreenDialog(
                                 )
                             },
                             colors = AssistChipDefaults.assistChipColors(
-                                containerColor = if (waterCoolingOpen) MaterialTheme.colorScheme.surfaceVariant
-                                else MaterialTheme.colorScheme.errorContainer
+                                containerColor = if (waterCoolingOpen) Color(0xFF232F3F) else Color(0xFF451A1E),
+                                labelColor = if (waterCoolingOpen) Color(0xFFE2E8F0) else Color(0xFFFEE2E2)
+                            ),
+                            border = AssistChipDefaults.assistChipBorder(
+                                enabled = true,
+                                borderColor = if (waterCoolingOpen) Color(0xFF475970) else Color(0xFFF87171)
                             )
                         )
                     }

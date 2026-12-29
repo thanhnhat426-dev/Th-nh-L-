@@ -9,6 +9,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,17 +24,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,42 +64,122 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.CentrifugalPumpCatalog
 import com.example.data.CompressorCatalog
 import com.example.data.EquipmentLibraryEntry
 import com.example.data.LearningProgress
+import com.example.data.QuizAttemptRecord
 import com.example.data.QuizCategory
+import com.example.data.QuizSetGenerator
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.SafetyAmber
+import com.example.ui.theme.SafetyAmberContainer
+import com.example.ui.theme.SafetyAmberOnContainer
+import com.example.ui.theme.StatusGreen
+import com.example.ui.theme.StatusGreenContainer
+import com.example.ui.theme.StatusGreenOnContainer
+import com.example.ui.theme.TechBlue
+import com.example.ui.theme.TechBlueContainer
+import com.example.ui.theme.TechBlueOnContainer
+import com.example.ui.theme.VmuNavy
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private enum class PracticeSubTab {
+    QUIZ_BANKS,
+    PROGRESS
+}
 
 @Composable
 fun PracticeQuizScreen(
     progress: LearningProgress,
-    onQuizCompleted: (score: Int, total: Int) -> Unit,
+    onQuizCompleted: (
+        equipmentId: String,
+        equipmentName: String,
+        categoryLabel: String,
+        score: Int,
+        total: Int,
+        questionIds: Set<String>
+    ) -> Unit,
+    onClearQuizHistory: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedEquipmentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeSubTab by rememberSaveable { mutableStateOf(PracticeSubTab.QUIZ_BANKS) }
+    var launchSessionNonce by rememberSaveable { mutableIntStateOf(0) }
 
     val selectedEntry = remember(selectedEquipmentId) {
         CompressorCatalog.equipmentLibrary.firstOrNull { it.id == selectedEquipmentId }
     }
 
     if (selectedEquipmentId == null || selectedEntry == null) {
-        EquipmentQuizSelectorScreen(
-            progress = progress,
-            onSelectEquipment = { equipmentId ->
-                selectedEquipmentId = equipmentId
-            },
-            modifier = modifier
-        )
+        Column(modifier = modifier.fillMaxSize()) {
+            // Segmented Switch inside Practice Tab: Quiz Banks vs Practice Progress
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PracticeSubTabPill(
+                    title = "Bộ đề thiết bị",
+                    icon = Icons.Default.Quiz,
+                    selected = activeSubTab == PracticeSubTab.QUIZ_BANKS,
+                    onClick = { activeSubTab = PracticeSubTab.QUIZ_BANKS },
+                    testTag = "practice_tab_quizzes",
+                    modifier = Modifier.weight(1f)
+                )
+                PracticeSubTabPill(
+                    title = "Tiến trình (${progress.quizHistory.size})",
+                    icon = Icons.Default.Assessment,
+                    selected = activeSubTab == PracticeSubTab.PROGRESS,
+                    onClick = { activeSubTab = PracticeSubTab.PROGRESS },
+                    testTag = "practice_tab_progress",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            when (activeSubTab) {
+                PracticeSubTab.QUIZ_BANKS -> {
+                    EquipmentQuizSelectorScreen(
+                        progress = progress,
+                        onSelectEquipment = { equipmentId ->
+                            launchSessionNonce += 1
+                            selectedEquipmentId = equipmentId
+                        },
+                        onOpenProgressTab = { activeSubTab = PracticeSubTab.PROGRESS },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                PracticeSubTab.PROGRESS -> {
+                    PracticeProgressSection(
+                        progress = progress,
+                        onStartNewQuiz = { activeSubTab = PracticeSubTab.QUIZ_BANKS },
+                        onClearHistory = onClearQuizHistory,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
     } else {
         EquipmentQuizSessionScreen(
             equipment = selectedEntry,
+            sessionNonce = launchSessionNonce,
             progress = progress,
             onBackToSelector = { selectedEquipmentId = null },
+            onOpenProgress = {
+                selectedEquipmentId = null
+                activeSubTab = PracticeSubTab.PROGRESS
+            },
             onQuizCompleted = onQuizCompleted,
             modifier = modifier
         )
@@ -99,81 +187,158 @@ fun PracticeQuizScreen(
 }
 
 @Composable
+private fun PracticeSubTabPill(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) VmuNavy else MaterialTheme.colorScheme.surface,
+        shadowElevation = if (selected) 3.dp else 1.dp,
+        modifier = modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun EquipmentQuizSelectorScreen(
     progress: LearningProgress,
     onSelectEquipment: (String) -> Unit,
+    onOpenProgressTab: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Card(
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(40.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Quiz,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Shuffle,
+                                        contentDescription = null,
+                                        tint = VmuNavy
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "Chọn bộ câu hỏi theo thiết bị",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Mỗi lần mở sẽ xáo trộn câu hỏi mới & giữ vài câu ôn tập từ lượt trước",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                        Column {
-                            Text(
-                                text = "Chọn bộ câu hỏi theo thiết bị",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Ôn luyện trắc nghiệm chuyên ngành cho từng máy trong thư viện",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
 
-                    if (progress.totalQuizAnswered > 0) {
+                    if (progress.quizHistory.isNotEmpty()) {
+                        val latest = progress.quizHistory.first()
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.tertiaryContainer
+                            color = StatusGreenContainer.copy(alpha = 0.7f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onOpenProgressTab)
+                                .testTag("selector_progress_summary_pill")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.EmojiEvents,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = StatusGreen,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = "Đã làm ${progress.quizHistory.size} lần · Gần nhất ${latest.score}/${latest.total}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = StatusGreenOnContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 Text(
-                                    text = "Kỷ lục: ${progress.bestQuizScore}",
+                                    text = "Xem tiến trình →",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    color = VmuNavy,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -183,10 +348,10 @@ private fun EquipmentQuizSelectorScreen(
         }
 
         items(CompressorCatalog.equipmentLibrary, key = { it.id }) { entry ->
-            val questionCount = remember(entry.id) {
+            val bankSize = remember(entry.id) {
                 CompressorCatalog.questionsForEquipment(entry.id).size
             }
-            val hasQuizBank = entry.isAvailable && questionCount > 0
+            val hasQuizBank = entry.isAvailable && bankSize > 0
 
             val cardModifier = if (hasQuizBank) {
                 Modifier
@@ -206,15 +371,10 @@ private fun EquipmentQuizSelectorScreen(
                     containerColor = if (hasQuizBank) {
                         MaterialTheme.colorScheme.surface
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        Color(0xFFFAFBFD)
                     }
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = if (hasQuizBank) 2.dp else 0.dp),
-                border = BorderStroke(
-                    1.dp,
-                    if (hasQuizBank) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-                )
+                elevation = CardDefaults.cardElevation(defaultElevation = if (hasQuizBank) 2.dp else 1.dp)
             ) {
                 Row(
                     modifier = Modifier
@@ -223,9 +383,18 @@ private fun EquipmentQuizSelectorScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (hasQuizBank) {
+                    if (entry.id == CentrifugalPumpCatalog.EQUIPMENT_ID) {
                         Image(
-                            painter = painterResource(id = R.drawable.img_compressor_3d),
+                            painter = painterResource(id = R.drawable.img_centrifugal_pump_3d),
+                            contentDescription = entry.nameVi,
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else if (hasQuizBank) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_compressor_cover),
                             contentDescription = entry.nameVi,
                             modifier = Modifier
                                 .size(64.dp)
@@ -250,16 +419,18 @@ private fun EquipmentQuizSelectorScreen(
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Surface(
+                                modifier = Modifier.align(Alignment.CenterVertically),
                                 shape = RoundedCornerShape(8.dp),
                                 color = if (hasQuizBank) {
-                                    MaterialTheme.colorScheme.secondaryContainer
+                                    StatusGreenContainer
                                 } else {
                                     MaterialTheme.colorScheme.surfaceVariant
                                 }
@@ -272,20 +443,28 @@ private fun EquipmentQuizSelectorScreen(
                                     Icon(
                                         imageVector = if (hasQuizBank) Icons.Default.CheckCircle else Icons.Default.Schedule,
                                         contentDescription = null,
-                                        tint = if (hasQuizBank) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (hasQuizBank) StatusGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = if (hasQuizBank) "$questionCount câu hỏi" else "Chưa có bộ câu hỏi",
+                                        text = if (hasQuizBank) "$bankSize câu · Đề 10" else "Chưa có đề",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (hasQuizBank) StatusGreenOnContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
                             Text(
                                 text = entry.systemGroup,
+                                modifier = Modifier.align(Alignment.CenterVertically),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                                fontWeight = FontWeight.SemiBold,
+                                color = TechBlue,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -305,13 +484,13 @@ private fun EquipmentQuizSelectorScreen(
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(34.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = "Bắt đầu luyện tập ${entry.nameVi}",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    contentDescription = "Bắt đầu bộ đề mới ${entry.nameVi}",
+                                    tint = VmuNavy,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -324,11 +503,323 @@ private fun EquipmentQuizSelectorScreen(
 }
 
 @Composable
+private fun PracticeProgressSection(
+    progress: LearningProgress,
+    onStartNewQuiz: () -> Unit,
+    onClearHistory: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val history = progress.quizHistory
+    val timeFormatter = remember { SimpleDateFormat("HH:mm · dd/MM", Locale.getDefault()) }
+    val avgPercent = remember(history) {
+        if (history.isEmpty()) 0 else history.map { it.percentage }.average().toInt()
+    }
+    val bestPercent = remember(history) {
+        history.maxOfOrNull { it.percentage } ?: 0
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("practice_progress_section"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Tiến trình luyện tập",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Tổng hợp điểm số qua từng lượt làm bài",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (history.isNotEmpty()) {
+                            TextButton(
+                                onClick = onClearHistory,
+                                modifier = Modifier.testTag("clear_quiz_history_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DeleteOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Xóa lịch sử",
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ProgressStatTile(
+                            label = "Số lần làm",
+                            value = "${history.size}",
+                            accentColor = VmuNavy,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ProgressStatTile(
+                            label = "Cao nhất",
+                            value = if (history.isEmpty()) "--" else "$bestPercent%",
+                            accentColor = StatusGreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                        ProgressStatTile(
+                            label = "Trung bình",
+                            value = if (history.isEmpty()) "--" else "$avgPercent%",
+                            accentColor = TechBlue,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { (avgPercent / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = StatusGreen,
+                        trackColor = Color(0xFFE2E8F0),
+                        strokeCap = StrokeCap.Round
+                    )
+                }
+            }
+        }
+
+        if (history.isEmpty()) {
+            item {
+                Card(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Assessment,
+                            contentDescription = null,
+                            tint = TechBlue,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        Text(
+                            text = "Chưa có lượt làm bài nào được lưu",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Hãy chọn một thiết bị ở mục Bộ đề thiết bị và hoàn thành bài luyện tập để lưu điểm số tại đây.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = onStartNewQuiz) {
+                            Text("Làm bộ đề đầu tiên")
+                        }
+                    }
+                }
+            }
+        } else {
+            items(history, key = { "${it.attemptNumber}_${it.timestampMs}" }) { record ->
+                QuizAttemptCard(
+                    record = record,
+                    formattedTime = timeFormatter.format(Date(record.timestampMs))
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgressStatTile(
+    label: String,
+    value: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFFF8FAFC),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = JetBrainsMonoFontFamily
+                ),
+                fontWeight = FontWeight.Bold,
+                color = accentColor
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuizAttemptCard(
+    record: QuizAttemptRecord,
+    formattedTime: String
+) {
+    val pct = record.percentage
+    val badgeBg = when {
+        pct >= 80 -> StatusGreenContainer
+        pct >= 50 -> TechBlueContainer
+        else -> SafetyAmberContainer
+    }
+    val badgeFg = when {
+        pct >= 80 -> StatusGreenOnContainer
+        pct >= 50 -> TechBlueOnContainer
+        else -> SafetyAmberOnContainer
+    }
+    val barColor = when {
+        pct >= 80 -> StatusGreen
+        pct >= 50 -> TechBlue
+        else -> SafetyAmber
+    }
+
+    Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("quiz_attempt_${record.attemptNumber}")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = "Lần #${record.attemptNumber}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = VmuNavy,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        text = formattedTime,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = badgeBg
+                ) {
+                    Text(
+                        text = "${record.score}/${record.total} ($pct%)",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = JetBrainsMonoFontFamily
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = badgeFg,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = record.equipmentName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "Chủ đề: ${record.categoryLabel}",
+                style = MaterialTheme.typography.labelSmall,
+                color = TechBlue,
+                fontWeight = FontWeight.Medium
+            )
+
+            LinearProgressIndicator(
+                progress = { (pct / 100f).coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+                color = barColor,
+                trackColor = Color(0xFFE2E8F0),
+                strokeCap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
 private fun EquipmentQuizSessionScreen(
     equipment: EquipmentLibraryEntry,
+    sessionNonce: Int,
     progress: LearningProgress,
     onBackToSelector: () -> Unit,
-    onQuizCompleted: (score: Int, total: Int) -> Unit,
+    onOpenProgress: () -> Unit,
+    onQuizCompleted: (
+        equipmentId: String,
+        equipmentName: String,
+        categoryLabel: String,
+        score: Int,
+        total: Int,
+        questionIds: Set<String>
+    ) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBackToSelector() }
@@ -337,17 +828,36 @@ private fun EquipmentQuizSessionScreen(
         CompressorCatalog.questionsForEquipment(equipment.id)
     }
     var selectedCategory by remember(equipment.id) { mutableStateOf(QuizCategory.ALL) }
-    val questions = remember(allEquipmentQuestions, selectedCategory) {
-        if (selectedCategory == QuizCategory.ALL) {
+    var retryNonce by remember(equipment.id, sessionNonce) { mutableIntStateOf(0) }
+
+    // Capture previous question IDs only at generation boundary so mid-quiz completion never reshuffles active cards
+    var previousSetIds by remember(equipment.id, sessionNonce) {
+        mutableStateOf(progress.lastQuizIdsFor(equipment.id))
+    }
+
+    val questions = remember(allEquipmentQuestions, selectedCategory, sessionNonce, retryNonce) {
+        val pool = if (selectedCategory == QuizCategory.ALL) {
             allEquipmentQuestions
         } else {
             allEquipmentQuestions.filter { it.category == selectedCategory }
         }
+        val targetSize = if (selectedCategory == QuizCategory.ALL) 12 else minOf(8, pool.size)
+        QuizSetGenerator.generateFreshQuizSet(
+            pool = pool,
+            previousQuestionIds = previousSetIds,
+            targetCount = targetSize
+        )
     }
 
-    var currentIndex by remember(equipment.id, selectedCategory) { mutableIntStateOf(0) }
-    val selectedAnswers = remember(equipment.id, selectedCategory) { mutableStateMapOf<String, Int>() }
-    var showSummary by remember(equipment.id, selectedCategory) { mutableStateOf(false) }
+    var currentIndex by remember(equipment.id, selectedCategory, sessionNonce, retryNonce) {
+        mutableIntStateOf(0)
+    }
+    val selectedAnswers = remember(equipment.id, selectedCategory, sessionNonce, retryNonce) {
+        mutableStateMapOf<String, Int>()
+    }
+    var showSummary by remember(equipment.id, selectedCategory, sessionNonce, retryNonce) {
+        mutableStateOf(false)
+    }
 
     val safeIndex = currentIndex.coerceIn(0, (questions.size - 1).coerceAtLeast(0))
     val currentQuestion = questions.getOrNull(safeIndex)
@@ -355,8 +865,7 @@ private fun EquipmentQuizSessionScreen(
     Column(modifier = modifier.fillMaxSize()) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp,
-            shadowElevation = 1.dp,
+            shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -379,12 +888,14 @@ private fun EquipmentQuizSessionScreen(
                         text = "Luyện tập: ${equipment.nameVi}",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${allEquipmentQuestions.size} câu hỏi chuyên môn",
+                        text = "Bộ đề mới (${questions.size} câu xáo trộn · Ngân hàng ${allEquipmentQuestions.size} câu)",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = TechBlue,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -401,7 +912,7 @@ private fun EquipmentQuizSessionScreen(
                 Card(
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -409,22 +920,25 @@ private fun EquipmentQuizSessionScreen(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Chủ đề câu hỏi trong thiết bị",
+                                text = "Chủ đề câu hỏi",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
-                            if (progress.totalQuizAnswered > 0) {
-                                Text(
-                                    text = "Kỷ lục: ${progress.bestQuizScore}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            Text(
+                                text = "Đã lưu: ${progress.quizHistory.size} lần",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = StatusGreen,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
 
                         Row(
@@ -434,8 +948,11 @@ private fun EquipmentQuizSessionScreen(
                             QuizCategory.entries.forEach { category ->
                                 FilterChip(
                                     selected = selectedCategory == category,
-                                    onClick = { selectedCategory = category },
-                                    label = { Text(category.labelVi) },
+                                    onClick = {
+                                        previousSetIds = questions.map { it.id }.toSet()
+                                        selectedCategory = category
+                                    },
+                                    label = { Text(category.labelFor(equipment.id)) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -453,10 +970,8 @@ private fun EquipmentQuizSessionScreen(
                 item {
                     Card(
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f))
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
                             modifier = Modifier
@@ -468,7 +983,7 @@ private fun EquipmentQuizSessionScreen(
                             Icon(
                                 imageVector = Icons.Default.EmojiEvents,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary,
+                                tint = StatusGreen,
                                 modifier = Modifier.size(52.dp)
                             )
                             Text(
@@ -477,34 +992,62 @@ private fun EquipmentQuizSessionScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Kết quả: $score / ${questions.size} câu đúng",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary,
+                                text = "$score / ${questions.size} câu đúng",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = JetBrainsMonoFontFamily
+                                ),
+                                color = VmuNavy,
                                 fontWeight = FontWeight.Bold
                             )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = StatusGreenContainer
+                            ) {
+                                Text(
+                                    text = "✓ Đã lưu điểm vào mục Tiến trình luyện tập",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = StatusGreenOnContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
                             Text(
                                 text = if (score >= (questions.size * 0.8f)) {
                                     "Xuất sắc! Bạn đã nắm vững cấu tạo, thông số và quy trình vận hành an toàn của thiết bị này."
                                 } else {
-                                    "Hãy xem lại học liệu thiết bị hoặc hỏi Trợ lý AI để củng cố thêm kiến thức nhé."
+                                    "Hãy thử làm bộ đề mới hoặc xem lại Tiến trình để củng cố thêm kiến thức nhé."
                                 },
                                 style = MaterialTheme.typography.bodyMedium
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = onBackToSelector) {
-                                    Text("Chọn thiết bị khác")
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = onOpenProgress,
+                                    modifier = Modifier.testTag("quiz_view_progress_button")
+                                ) {
+                                    Text(
+                                        text = "Xem tiến trình",
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                                 Button(
                                     onClick = {
-                                        selectedAnswers.clear()
-                                        currentIndex = 0
-                                        showSummary = false
+                                        previousSetIds = questions.map { it.id }.toSet()
+                                        retryNonce += 1
                                     },
                                     modifier = Modifier.testTag("quiz_retry_button")
                                 ) {
                                     Icon(imageVector = Icons.Default.Refresh, contentDescription = null)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Làm lại")
+                                    Text(
+                                        text = "Làm bộ đề mới",
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
                         }
@@ -519,7 +1062,6 @@ private fun EquipmentQuizSessionScreen(
                     Card(
                         shape = MaterialTheme.shapes.large,
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
@@ -528,22 +1070,29 @@ private fun EquipmentQuizSessionScreen(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "Câu ${safeIndex + 1} / ${questions.size}",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
+                                    color = VmuNavy,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
+                                Spacer(modifier = Modifier.weight(1f))
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                    color = TechBlueContainer
                                 ) {
                                     Text(
-                                        text = "${currentQuestion.category.labelVi} · ${currentQuestion.qaRef}",
+                                        text = "${currentQuestion.category.labelFor(equipment.id)} · ${currentQuestion.qaRef}",
                                         style = MaterialTheme.typography.labelSmall,
+                                        color = TechBlueOnContainer,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -554,7 +1103,9 @@ private fun EquipmentQuizSessionScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(7.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = VmuNavy,
+                                trackColor = Color(0xFFE2E8F0)
                             )
 
                             Text(
@@ -568,16 +1119,16 @@ private fun EquipmentQuizSessionScreen(
                                 val isRightOption = idx == currentQuestion.correctIndex
 
                                 val containerColor = when {
-                                    !hasAnswered -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                    isRightOption -> MaterialTheme.colorScheme.secondaryContainer
+                                    !hasAnswered -> Color(0xFFF8FAFC)
+                                    isRightOption -> StatusGreenContainer
                                     isSelected && !isRightOption -> MaterialTheme.colorScheme.errorContainer
-                                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                    else -> Color(0xFFF8FAFC)
                                 }
                                 val borderColor = when {
-                                    !hasAnswered -> MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                                    isRightOption -> MaterialTheme.colorScheme.secondary
+                                    !hasAnswered -> Color(0xFFE2E8F0)
+                                    isRightOption -> StatusGreen
                                     isSelected && !isRightOption -> MaterialTheme.colorScheme.error
-                                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                                    else -> Color(0xFFE2E8F0)
                                 }
 
                                 Surface(
@@ -600,7 +1151,7 @@ private fun EquipmentQuizSessionScreen(
                                             text = "${'A' + idx}.",
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = VmuNavy
                                         )
                                         Text(
                                             text = optionText,
@@ -611,7 +1162,7 @@ private fun EquipmentQuizSessionScreen(
                                             Icon(
                                                 imageVector = Icons.Default.CheckCircle,
                                                 contentDescription = "Đáp án đúng",
-                                                tint = MaterialTheme.colorScheme.secondary
+                                                tint = StatusGreen
                                             )
                                         } else if (hasAnswered && isSelected && !isRightOption) {
                                             Icon(
@@ -628,9 +1179,9 @@ private fun EquipmentQuizSessionScreen(
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (isCorrect) {
-                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                                        StatusGreenContainer.copy(alpha = 0.7f)
                                     } else {
-                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f)
+                                        TechBlueContainer.copy(alpha = 0.7f)
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -653,14 +1204,20 @@ private fun EquipmentQuizSessionScreen(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedButton(
                                     onClick = { if (safeIndex > 0) currentIndex = safeIndex - 1 },
-                                    enabled = safeIndex > 0
+                                    enabled = safeIndex > 0,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Câu trước")
+                                    Text(
+                                        text = "Câu trước",
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
 
                                 Button(
@@ -671,15 +1228,28 @@ private fun EquipmentQuizSessionScreen(
                                             val finalScore = questions.count { q ->
                                                 selectedAnswers[q.id] == q.correctIndex
                                             }
-                                            onQuizCompleted(finalScore, questions.size)
+                                            onQuizCompleted(
+                                                equipment.id,
+                                                equipment.nameVi,
+                                                selectedCategory.labelFor(equipment.id),
+                                                finalScore,
+                                                questions.size,
+                                                questions.map { it.id }.toSet()
+                                            )
                                             showSummary = true
                                         }
                                     },
-                                    modifier = Modifier.testTag("quiz_next_button")
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("quiz_next_button")
                                 ) {
                                     Text(
-                                        if (safeIndex < questions.lastIndex) "Câu tiếp theo"
-                                        else "Hoàn thành"
+                                        text = if (safeIndex < questions.lastIndex) "Câu tiếp theo"
+                                        else "Hoàn thành",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Icon(
